@@ -1,0 +1,312 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f9eff5">
+ <link rel="manifest" href="./manifest.json">
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js");
+  });
+}
+</script>
+<title>My Little Universe</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fbf5f8;color:#493b4b;font-family:Arial,sans-serif}
+header{padding:25px 18px;background:#f2dfeb;border-radius:0 0 25px 25px}
+header h1{color:#a36589;margin:5px 0}
+header p{margin:5px;color:#856b7c}
+main{padding:16px;max-width:700px;margin:auto}
+h2{font-size:20px;color:#a36b8d}
+h3{margin:5px 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card{background:white;border-radius:18px;padding:17px;box-shadow:0 3px 12px #eadde5;margin-bottom:12px}
+.album{min-height:115px;cursor:pointer}
+.album span{font-size:30px}
+button{border:0;background:#bd86a4;color:white;padding:11px 15px;border-radius:12px;margin:4px;cursor:pointer}
+input,textarea,select{width:100%;padding:12px;border:1px solid #e6d5df;border-radius:11px;margin:7px 0;font-size:15px;background:white;color:#493b4b}
+.secondary{background:#eee3eb;color:#78566d}
+.hidden{display:none}
+.item{padding:12px;border-bottom:1px solid #f1e6ec;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.back{margin-bottom:12px}
+.big{font-size:45px;text-align:center;padding:15px}
+.game{text-align:center;padding:18px}
+.game button{font-size:19px}
+#draw{width:100%;height:260px;background:white;border:2px solid #ead8e4;border-radius:15px;touch-action:none}
+footer{text-align:center;padding:20px;color:#9b8191}
+</style>
+</head>
+<body>
+
+<header>
+ <h1>🌷 My Little Universe</h1>
+ <p>My space. My memories. My little world.</p>
+ <p id="date"></p>
+</header>
+
+<main>
+
+<section id="home">
+ <div class="card">
+  <h2>Welcome to your universe ✨</h2>
+  <p>Everything you love, in one little place.</p>
+ </div>
+
+ <h2>📚 My Albums</h2>
+ <div class="grid" id="albums"></div>
+ <button onclick="newAlbum()">＋ Create Album</button>
+
+ <h2>🧸 Izhan's Learning World</h2>
+ <div class="grid">
+  <div class="card album" onclick="openGame('letters')">
+   <span>🔤</span><h3>Letters & Words</h3>
+   <small>Learn Bangla & English</small>
+  </div>
+  <div class="card album" onclick="openGame('matching')">
+   <span>🧩</span><h3>Matching Game</h3>
+   <small>Match the pairs</small>
+  </div>
+  <div class="card album" onclick="openGame('puzzle')">
+   <span>🐘</span><h3>Picture Puzzle</h3>
+   <small>Find the correct answer</small>
+  </div>
+  <div class="card album" onclick="openGame('tracing')">
+   <span>✍️</span><h3>Tracing</h3>
+   <small>Practice writing</small>
+  </div>
+  <div class="card album" onclick="openGame('coloring')">
+   <span>🎨</span><h3>Coloring</h3>
+   <small>Draw and color</small>
+  </div>
+  <div class="card album" onclick="openGame('sentences')">
+   <span>🔊</span><h3>Listen & Speak</h3>
+   <small>Hear words and sentences</small>
+  </div>
+ </div>
+
+ <div class="card" onclick="openGame('ai')">
+  <h2>🤖 My AI Assistant</h2>
+  <p>Ask, learn, explore and create new activities.</p>
+  <button>Open AI Assistant</button>
+ </div>
+</section>
+
+<section id="albumPage" class="hidden">
+ <button class="secondary back" onclick="goHome()">← Home</button>
+ <h2 id="albumTitle"></h2>
+ <div class="card">
+  <input id="folderName" placeholder="New folder name">
+  <button onclick="addFolder()">＋ Create Folder</button>
+  <input id="docName" placeholder="Note or document title">
+  <textarea id="docText" placeholder="Write something here..."></textarea>
+  <button onclick="addDocument()">Save Document</button>
+ </div>
+ <div id="folderList"></div>
+ <div id="documentList"></div>
+</section>
+
+<section id="gamePage" class="hidden">
+ <button class="secondary back" onclick="goHome()">← Home</button>
+ <div id="gameContent"></div>
+</section>
+
+<footer>Made with love 🤍 My Little Universe</footer>
+</main>
+
+<script>
+const defaults=[
+ ["Izhan's World","🧸"],
+ ["My Collection","📸"],
+ ["Deen & Islam","🕌"],
+ ["Study Room","📚"],
+ ["Career & Dreams","💼"]
+];
+
+let albums=JSON.parse(localStorage.getItem("mlAlbums")||"null")||defaults.map((a,i)=>({id:i+1,name:a[0],icon:a[1],folders:[],docs:[]}));
+let current=null;
+let gameType="";
+let first=null,matched=[];
+
+function save(){
+ localStorage.setItem("mlAlbums",JSON.stringify(albums));
+}
+function show(id){
+ document.getElementById("home").classList.add("hidden");
+ document.getElementById("albumPage").classList.add("hidden");
+ document.getElementById("gamePage").classList.add("hidden");
+ document.getElementById(id).classList.remove("hidden");
+}
+function goHome(){show("home");renderAlbums()}
+
+function renderAlbums(){
+ albumsDiv=document.getElementById("albums");
+ albumsDiv.innerHTML="";
+ albums.forEach((a,i)=>{
+ let d=document.createElement("div");
+ d.className="card album";
+ d.innerHTML="<span>"+a.icon+"</span><h3></h3><small>📁 "+a.folders.length+" folders · "+a.docs.length+" documents</small>";
+ d.querySelector("h3").textContent=a.name;
+ d.onclick=()=>openAlbum(i);
+ albumsDiv.appendChild(d);
+ });
+}
+function newAlbum(){
+ let name=prompt("Album name?");
+ if(!name)return;
+ let icon=prompt("Choose an emoji for your album","📁")||"📁";
+ albums.push({id:Date.now(),name,icon,folders:[],docs:[]});
+ save();renderAlbums();
+}
+function openAlbum(i){
+ current=i;
+ show("albumPage");
+ document.getElementById("albumTitle").textContent=albums[i].icon+" "+albums[i].name;
+ renderAlbum();
+}
+function renderAlbum(){
+ let a=albums[current];
+ document.getElementById("folderList").innerHTML="<h3>📁 Folders</h3>"+a.folders.map((f,i)=>`<div class="item">📁 ${escapeHTML(f)} <button onclick="deleteFolder(${i})">×</button></div>`).join("");
+ document.getElementById("documentList").innerHTML="<h3>📝 Documents</h3>"+a.docs.map((d,i)=>`<div class="card"><b>${escapeHTML(d.title)}</b><p>${escapeHTML(d.text)}</p><button onclick="deleteDoc(${i})">Delete</button></div>`).join("");
+}
+function addFolder(){
+ let v=document.getElementById("folderName").value.trim();
+ if(!v)return;
+ albums[current].folders.push(v);
+ document.getElementById("folderName").value="";
+ save();renderAlbum();
+}
+function addDocument(){
+ let title=document.getElementById("docName").value.trim();
+ let text=document.getElementById("docText").value.trim();
+ if(!title&&!text)return;
+ albums[current].docs.push({title:title||"Untitled",text});
+ document.getElementById("docName").value="";
+ document.getElementById("docText").value="";
+ save();renderAlbum();
+}
+function deleteFolder(i){if(confirm("Delete folder?")){albums[current].folders.splice(i,1);save();renderAlbum()}}
+function deleteDoc(i){if(confirm("Delete document?")){albums[current].docs.splice(i,1);save();renderAlbum()}}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function openGame(type){
+ gameType=type;show("gamePage");
+ let area=document.getElementById("gameContent");
+ if(type==="letters")letters(area);
+ if(type==="matching")matching(area);
+ if(type==="puzzle")puzzle(area);
+ if(type==="tracing")tracing(area);
+ if(type==="coloring")coloring(area);
+ if(type==="sentences")sentences(area);
+ if(type==="ai")ai(area);
+}
+
+function letters(a){
+ let data=[["অ","অজগর"],["আ","আম"],["ই","ইঁদুর"],["ক","কলা"],["খ","খরগোশ"],["A","Apple"],["B","Ball"],["C","Cat"],["D","Dog"]];
+ let i=0;
+ a.innerHTML='<div class="card game"><h2>🔤 Learn Letters</h2><div class="big" id="letter"></div><h3 id="meaning"></h3><button onclick="speakLetter()">🔊 Listen</button><br><button onclick="nextLetter()">Next →</button></div>';
+ window.letterData=data;window.letterIndex=0;
+ nextLetter();
+}
+function nextLetter(){
+ let d=window.letterData;
+ if(!d)return;
+ let x=d[window.letterIndex];
+ document.getElementById("letter").textContent=x[0];
+ document.getElementById("meaning").textContent=x[1];
+ window.letterIndex=(window.letterIndex+1)%d.length;
+}
+function speakLetter(){
+ let text=document.getElementById("letter").textContent+" "+document.getElementById("meaning").textContent;
+ speechSynthesis.cancel();
+ speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+
+function matching(a){
+ let pairs=["🐱","🐶","🍎","🍌"];
+ let cards=[...pairs,...pairs].sort(()=>Math.random()-.5);
+ first=null;matched=[];
+ a.innerHTML='<div class="card game"><h2>🧩 Match the Pairs</h2><p>একই ছবি দুটি খুঁজে বের করো!</p><div class="grid" id="matchGrid"></div><p id="matchMessage"></p><button onclick="openGame(\'matching\')">Play Again</button></div>';
+ cards.forEach((v,i)=>{
+ let b=document.createElement("button");
+ b.textContent="❔";b.style.height="70px";
+ b.onclick=()=>{
+ if(matched.includes(i)||b.textContent!=="❔")return;
+ b.textContent=v;
+ if(first===null)first={i,b};
+ else{
+ let old=first;first=null;
+ if(cards[old.i]===v){matched.push(old.i,i);document.getElementById("matchMessage").textContent="Great! 🌟"}
+ else setTimeout(()=>{old.b.textContent="❔";b.textContent="❔"},800);
+ }
+ };
+ document.getElementById("matchGrid").appendChild(b);
+ });
+}
+
+function puzzle(a){
+ let questions=[["🐘","এটি কী?",["হাতি","বিড়াল","কুকুর"],0],["🍎","এটি কী?",["আম","আপেল","কলা"],1],["🐟","এটি কী?",["মাছ","পাখি","ঘোড়া"],0]];
+ let q=questions[Math.floor(Math.random()*questions.length)];
+ a.innerHTML='<div class="card game"><h2>🐣 Picture Quiz</h2><div class="big">'+q[0]+'</div><h3>'+q[1]+'</h3><div id="answers"></div><p id="answerMsg"></p><button onclick="openGame(\'puzzle\')">Next Question</button></div>';
+ q[2].forEach((v,i)=>{
+ let b=document.createElement("button");b.textContent=v;
+ b.onclick=()=>document.getElementById("answerMsg").textContent=i===q[3]?"Correct! 🎉":"Try again! ❤️";
+ document.getElementById("answers").appendChild(b);
+ });
+}
+
+function tracing(a){
+ a.innerHTML='<div class="card game"><h2>✍️ Tracing Practice</h2><p>আঙুল দিয়ে লিখে দেখো!</p><div class="big" id="traceLetter">অ</div><canvas id="draw"></canvas><button onclick="clearDraw()">Clear</button><button onclick="changeTrace()">Next Letter</button></div>';
+ let c=document.getElementById("draw");
+ setupCanvas(c);
+ let letters=["অ","আ","ই","ক","খ","A","B","C","1","2","3"];
+ window.traceIndex=0;window.traceLetters=letters;
+}
+function setupCanvas(c){
+ let rect=c.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
+ c.width=rect.width*ratio;c.height=rect.height*ratio;
+ let ctx=c.getContext("2d");ctx.scale(ratio,ratio);
+ ctx.lineWidth=5;ctx.lineCap="round";ctx.strokeStyle="#ae7295";
+ let drawing=false;
+ function pos(e){let r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+ c.onpointerdown=e=>{drawing=true;let p=pos(e);ctx.beginPath();ctx.moveTo(...p);c.setPointerCapture(e.pointerId)};
+ c.onpointermove=e=>{if(!drawing)return;ctx.lineTo(...pos(e));ctx.stroke()};
+ c.onpointerup=()=>drawing=false;
+}
+function clearDraw(){let c=document.getElementById("draw");c.getContext("2d").clearRect(0,0,c.width,c.height)}
+function changeTrace(){let a=window.traceLetters;document.getElementById("traceLetter").textContent=a[window.traceIndex++%a.length];clearDraw()}
+
+function coloring(a){
+ a.innerHTML='<div class="card game"><h2>🎨 Coloring Studio</h2><p>Draw anything you like!</p><input type="color" id="color" value="#ef8db2"><canvas id="draw"></canvas><button onclick="clearDraw()">Clear Canvas</button></div>';
+ let c=document.getElementById("draw");setupCanvas(c);
+ c.onpointerdown=(function(old){return function(e){old.call(this,e);c.getContext("2d").strokeStyle=document.getElementById("color").value}})(c.onpointerdown);
+}
+
+function sentences(a){
+ let words=["Hello!","Good morning!","Thank you!","I love you.","আমি ভাত খাই।","এটি একটি ফুল।","This is a cat."];
+ a.innerHTML='<div class="card game"><h2>🔊 Listen & Speak</h2><p>একটি বাক্য শোনো।</p><div class="big" id="sentence"></div><button onclick="saySentence()">🔊 Listen</button><button onclick="nextSentence()">Next</button></div>';
+ window.sentences=words;window.sentenceIndex=0;nextSentence();
+}
+function nextSentence(){
+ let w=window.sentences;
+ document.getElementById("sentence").textContent=w[window.sentenceIndex++%w.length];
+}
+function saySentence(){
+ let t=document.getElementById("sentence").textContent;
+ let u=new SpeechSynthesisUtterance(t);
+ speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+
+function ai(a){
+ a.innerHTML='<div class="card game"><h2>🤖 My AI Assistant</h2><p>তোমার Learning Assistant এখানে থাকবে।</p><p>AI দিয়ে নতুন গল্প, পাজল, কুইজ ও Worksheet তৈরি করা যাবে।</p><p>সত্যিকারের AI চালাতে পরবর্তীতে নিরাপদ AI API ও Backend যুক্ত করতে হবে।</p><button onclick="alert(\'AI connection will be added in the next version.\')">AI Setup</button></div>';
+}
+
+document.getElementById("date").textContent=new Date().toLocaleDateString("bn-BD",{dateStyle:"full"});
+renderAlbums();
+</script>
+</body>
+</html>
